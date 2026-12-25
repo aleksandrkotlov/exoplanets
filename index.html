@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exoplanet explorer</title>
+<meta name="claude:search" content="Interactive explorer of all 6,488 confirmed exoplanets in the NASA Exoplanet Archive. Search or tap any planet to see its size next to Earth, its orbit, star, year and distance, and rank planets by an Earth similarity index. Dark page with a large chart of coloured dots, a rotating planet and a blue ranking section. Also known as: exoplanet dashboard, exoplanet catalog, Earth-like planets list.">
+<meta name="description" content="Look up any of the 6,488 known exoplanets, see it next to Earth, and rank planets by their similarity to Earth. By Aleksandr Kotlov.">
+<meta name="author" content="Aleksandr Kotlov">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="6,488 planets found, and no second Earth yet">
+<meta property="og:description" content="An interactive explorer of every known exoplanet: size next to Earth, orbit, star, year, distance, and a ranking of the closest matches to Earth.">
+<meta property="og:url" content="https://aleksandrkotlov.github.io/exoplanets/">
+<meta property="og:image" content="https://aleksandrkotlov.github.io/exoplanets/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:Jost;font-weight:100 900;font-display:swap;src:url(jost.woff2) format("woff2")}
+:root{color-scheme:dark;--night:#130f1e;--panel:#1d182d;--line:#3b3455;--ink:#f7f4fd;--soft:#c0b7d6;--earth:#56c7ff;--ocean:#0a4a75;--ocean2:#0f5c8f;--deep:#0b0813}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;background:var(--night)}
+body{margin:0;background:var(--night);color:var(--ink);font:17px/1.5 Jost,"Century Gothic",Futura,"Avenir Next",sans-serif;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ol{margin:0;padding:0}
+h1{font-weight:600;font-size:clamp(33px,4.6vw,52px);line-height:1.04;letter-spacing:-.012em;text-wrap:balance}
+h2{font-weight:600;font-size:clamp(28px,3.4vw,40px);line-height:1.08;letter-spacing:-.01em}
+h3{font-weight:600;font-size:19px;line-height:1.25}
+.band{padding-block:clamp(26px,3.6vw,52px);padding-inline:max(16px,calc((100vw - 1240px)/2),3vw)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:3px solid var(--earth);outline-offset:2px;border-radius:6px}
+.soft{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px 48px;align-items:end;padding-bottom:18px}
+.top .lede{max-width:62ch;margin-top:12px;font-size:18px}
+.find{position:relative}
+.find label{display:block;font-weight:500;margin-bottom:6px}
+.find .line{display:flex;gap:10px}
+.find input{flex:1;height:48px;padding:0 16px;border-radius:10px;border:1.5px solid #6d639088;background:#fff;color:#171225;font-size:17px}
+.find input::placeholder{color:#6b6480}
+.solid{height:48px;padding:0 18px;border-radius:10px;background:var(--earth);color:#0a1a26;font-weight:600;white-space:nowrap}
+.solid:hover{background:#8adaff}
+#hits{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:#fff;color:#171225;border-radius:12px;overflow:hidden;box-shadow:0 16px 40px #0009}
+#hits[hidden]{display:none}
+#hits li{list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 16px;min-height:44px;cursor:pointer}
+#hits li span:last-child{color:#5d5673;font-size:15px;text-align:right}
+#hits li[aria-selected=true],#hits li:hover{background:#dcf1fd}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr);align-items:start}}
+</style>
+<header class="band top">
+  <div>
+    <h1>6,488 planets found, and no second Earth yet</h1>
+    <p class="lede soft">32 of them are close to Earth in size and get the right amount of starlight. Thirty of those circle dim red stars, two circle orange ones, and none has a sun like ours.</p>
+  </div>
+  <div class="find">
+    <label for="q">Look up any planet</label>
+    <div class="line"><input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="TRAPPIST-1 e, Proxima b"><button class="solid" id="random" type="button">Surprise me</button></div>
+    <ul id="hits" role="listbox" hidden style="margin:0;padding:0"></ul>
+  </div>
+</header>
+
+<style>
+.tool{padding-top:0;display:grid;grid-template-columns:minmax(0,1fr) 410px;grid-template-rows:auto 1fr;gap:16px}
+.card{grid-column:2;grid-row:1/span 2}
+.stage{display:flex;flex-direction:column;background:var(--deep);border-radius:18px;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:14px 14px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;background:#ffffff14;border-radius:12px;padding:4px}
+.tabs button{min-height:40px;padding:0 14px;border-radius:9px;font-weight:500;color:var(--soft)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#171225}
+.say{padding:10px 18px 0;color:var(--soft);font-size:16px;min-height:58px;max-width:76ch}
+.field{position:relative;flex:1;min-height:clamp(400px,min(52vw,62vh),600px)}
+.field canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:crosshair}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--soft)}
+#tip{position:absolute;z-index:5;pointer-events:none;background:#fff;color:#171225;border-radius:9px;padding:6px 12px;font-size:15px;line-height:1.3;max-width:240px;box-shadow:0 6px 18px #000a}
+#tip b{display:block;font-weight:600;font-size:16px}
+#tip[hidden],#wait[hidden]{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px;align-items:center}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #62588588;font-weight:500;font-size:16px}
+.chip b{font-weight:600;margin-left:3px}
+.chip:hover{border-color:var(--earth)}
+.chip[aria-pressed=true]{background:var(--earth);border-color:var(--earth);color:#0a1a26}
+.key{display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--soft);width:100%;padding:2px 4px 0}
+.key i{display:block;height:10px;border-radius:5px}
+.card{background:var(--panel);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.card .globes{position:relative;flex:1;min-height:400px;background:var(--deep)}
+.card .globes canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.card .text{padding:16px 20px 8px;display:grid;gap:14px}
+.card h2{font-size:31px;overflow-wrap:anywhere}
+.card .rank{color:var(--earth);font-weight:500;font-size:16px}
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}
+.score strong{font-size:50px;font-weight:600;line-height:1;grid-row:span 2;font-variant-numeric:tabular-nums}
+.score .bars{display:grid;gap:5px}
+.score .bars div{display:grid;grid-template-columns:78px minmax(0,1fr) 38px;gap:8px;align-items:center;font-size:15px}
+.score .bars i,.row .meter i{display:block;height:9px;border-radius:5px;background:#ffffff22;position:relative;overflow:hidden}
+.score .bars i::before,.row .meter i::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--earth);border-radius:5px}
+.steps{display:flex;gap:8px}
+.steps button{flex:1;min-height:44px;border-radius:10px;background:#ffffff14;font-weight:500;font-size:16px}
+.steps button:hover{background:#ffffff26}
+.steps button:disabled{opacity:.4;cursor:default}
+@media(max-width:1000px){.tool{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.card{grid-column:1;grid-row:auto}}
+@media(min-width:640px) and (max-width:1000px){.card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr}.card .facts{grid-column:2;grid-row:1/span 2;padding-top:6px}.facts dl div:first-child{border-top:0}.card .globes{min-height:400px}}
+@media(max-width:560px){.tabs{width:100%}.tabs button{flex:1 1 45%;padding:0 6px;font-size:15.5px}.chip{padding:0 12px;font-size:15px}.field{min-height:420px}}
+.orbit{background:var(--panel);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.orbit h3{padding:16px 20px 0}
+.orbit p{padding:4px 20px 0;font-size:16px}
+.orbit .ring{position:relative;flex:1;min-height:320px}
+.orbit canvas{position:absolute;inset:0;width:100%;height:100%}
+.facts{padding-bottom:10px}
+.facts dl{display:grid;padding:0 20px}
+.facts dl div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.facts dt{color:var(--soft);font-size:16px}
+.facts dd{font-weight:500}
+.facts dd small{display:block;font-size:14.5px;font-weight:400;color:var(--soft);line-height:1.35}
+</style>
+<main class="band tool">
+  <section class="stage" aria-label="All known planets">
+    <div class="bar"><div class="tabs" id="views">
+      <button type="button" data-view="chart" aria-pressed="true">Size and light</button><button type="button" data-view="near" aria-pressed="false">Close to Earth</button><button type="button" data-view="map" aria-pressed="false">Where they are</button><button type="button" data-view="years" aria-pressed="false">Year by year</button></div></div>
+    <p class="say" id="say">Every dot is a planet. Further left means more starlight, higher up means bigger. Blue dots get the right amount of light for liquid water.</p>
+    <div class="field" id="field"><canvas id="sky" role="img" aria-label="Chart of all known exoplanets by size and starlight. Use the search field to pick a planet without the chart."></canvas><div id="wait">Loading 6,488 planets</div><div id="tip" hidden></div></div>
+    <div class="chips" id="filters">
+      <button class="chip" type="button" data-filter="all" aria-pressed="true">All <b>6,488</b></button><button class="chip" type="button" data-filter="small" aria-pressed="false">Rocky size <b>1,215</b></button><button class="chip" type="button" data-filter="light" aria-pressed="false">Right light <b>296</b></button><button class="chip" type="button" data-filter="both" aria-pressed="false">Both <b>32</b></button><button class="chip" type="button" id="only" aria-pressed="true" aria-label="Clear this filter" hidden>x <b></b><span aria-hidden="true"> ×</span></button>
+      <div class="key" id="key"><span>scorched</span><i style="width:92px;background:linear-gradient(90deg,#c23f58,#e35f4b,#ef8b57,#f2b877,#f4dcae)"></i><span>warm</span><i style="width:16px;background:#56c7ff"></i><span>right</span><i style="width:16px;background:#cfd2f0"></i><span>cold</span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-live="polite" aria-label="The chosen planet">
+    <div class="globes"><canvas id="globes" role="img" aria-label="The planet next to Earth, to scale, and how wide its sun looks from there"></canvas></div>
+    <div class="text">
+      <div><h2 id="name">Teegarden's Star b</h2><p class="rank" id="rank">Closest match of 6,105 planets</p></div>
+      <p id="verdict">About as wide as Earth. It gets 8% more light than Earth and circles a red dwarf once every 4.9 days.</p>
+      <div class="score"><strong id="score">0.97</strong><div class="bars" id="parts"></div></div>
+      <div class="steps"><button type="button" id="prev">Closer match</button><button type="button" id="next">Next match</button></div>
+    </div>
+    <div class="facts"><dl id="facts"></dl></div>
+  </section>
+
+  <section class="orbit" aria-label="Its orbit"><h3 id="orbitTitle">Its star and orbit</h3><p class="soft" id="orbitSay"></p><div class="ring"><canvas id="orbit" role="img" aria-label="The orbits of this planetary system seen from above"></canvas></div></section>
+</main>
+
+<style>
+.ranking{background:var(--ocean)}
+.ranking .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 48px;align-items:end;margin-bottom:20px}
+.ranking .head p{max-width:60ch;color:#d5ecfa}
+.pick{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.pick>span{font-weight:500;margin-right:2px}
+.ranking .chip{border-color:#ffffff66}
+.ranking .chip[aria-pressed=true]{background:#fff;border-color:#fff;color:#0a3352}
+.pick select{height:44px;border-radius:10px;border:1.5px solid #ffffff66;background:var(--ocean);padding:0 10px;font-size:16px}
+.pick label{display:inline-flex;gap:8px;align-items:center;min-height:44px}
+.pick input[type=checkbox]{width:20px;height:20px;accent-color:#8adaff}
+#list{list-style:none;display:grid}
+.row{display:grid;grid-template-columns:34px 46px minmax(150px,1.25fr) minmax(150px,1.3fr) repeat(3,minmax(74px,.55fr)) minmax(120px,.8fr) minmax(96px,.6fr);gap:14px;align-items:center;width:100%;text-align:left;padding:9px 12px;border-top:1px solid #ffffff2e}
+#list li:first-child .row,.labels{border-top:0}
+.row:hover{background:#ffffff17}
+.row[aria-current=true]{background:#ffffff2b;border-radius:12px;border-top-color:transparent}
+.chip[hidden]{display:none}
+.row .no{font-variant-numeric:tabular-nums;color:#bfe3f8;text-align:right}
+.row canvas{width:42px;height:42px;display:block}
+.row .who{font-weight:600;font-size:18.5px;line-height:1.2}
+.row .who small{display:block;font-weight:400;font-size:14.5px;color:#d5ecfa}
+.row .meter{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:10px;align-items:center;font-weight:600;font-size:18.5px;font-variant-numeric:tabular-nums}
+.row .meter i{height:12px;border-radius:6px;background:#ffffff24}
+.row .meter i::before{background:#a9e2ff;border-radius:6px}
+.row .sun{display:flex;gap:8px;align-items:center}
+.row .sun i{width:15px;height:15px;border-radius:50%;flex:none}
+.labels{color:#d5ecfa;font-size:15px;padding-block:0 4px}
+.labels:hover{background:none}
+.ranking .more{margin-top:16px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.ranking .more button{min-height:46px;padding:0 20px;border-radius:10px;background:#fff;color:#0a3352;font-weight:600}
+@media(max-width:1000px){.ranking .head{grid-template-columns:minmax(0,1fr)}.labels{display:none}
+ .row{grid-template-columns:26px 42px minmax(0,1fr) minmax(110px,.62fr);gap:2px 12px}.row .no{text-align:left}.row>.num,.row>.sun{display:none}.row .who .more2{display:block}}
+@media(max-width:640px){.row{grid-template-columns:24px 42px minmax(0,1fr) 46px;padding-inline:8px}.row .meter{display:block;text-align:right}.row .meter i{display:none}}
+@media(min-width:1001px){.row .who .more2{display:none}}
+</style>
+<section class="band ranking" id="ranking">
+  <div class="head">
+    <div><h2>The closest matches to Earth</h2><p style="margin-top:8px">Similarity runs from 0 to 1. The usual index looks at size and starlight only. Add the star or the length of the year, and the order changes.</p></div>
+    <div class="pick" id="crit"><span>Count</span><button class="chip" type="button" data-crit="size" aria-pressed="true">Size</button><button class="chip" type="button" data-crit="light" aria-pressed="true">Starlight</button><button class="chip" type="button" data-crit="star" aria-pressed="false">The star</button><button class="chip" type="button" data-crit="year" aria-pressed="false">Length of year</button>
+      <label><input type="checkbox" id="measured"> Measured sizes only</label>
+      <label for="within">Within <select id="within"><option value="0">any distance</option><option value="20">20 light-years</option><option value="50">50 light-years</option><option value="100">100 light-years</option><option value="1000">1,000 light-years</option></select></label></div>
+  </div>
+  <div class="row labels" aria-hidden="true"><span></span><span></span><span>Planet</span><span>Similarity</span><span class="num">Size</span><span class="num">Light</span><span class="num">Year</span><span class="sun">Its star</span><span class="num">Distance</span></div>
+  <ol id="list"></ol>
+  <div class="more"><button type="button" id="more">Show more</button><span id="count"></span></div>
+</section>
+
+<style>
+.glance .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 44px;margin-top:20px}
+.glance h3{margin-bottom:8px}
+.hbar{display:grid;width:100%;text-align:left;padding:7px 8px;margin-inline:-8px;border-radius:9px;gap:4px}
+.hbar:hover{background:#ffffff12}
+.hbar[aria-pressed=true]{background:#56c7ff2e}
+.hbar span{display:flex;justify-content:space-between;gap:12px;font-size:16.5px}
+.hbar span b{font-weight:600;font-variant-numeric:tabular-nums}
+.hbar i{display:block;height:9px;border-radius:5px;background:#ffffff1c;position:relative;overflow:hidden}
+.hbar i::before{content:"";position:absolute;inset:0 auto 0 0;width:max(3px,var(--w));background:#ef8b57;border-radius:5px}
+@media(max-width:860px){.glance .three{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band glance" id="glance">
+  <h2>All 6,488 at a glance</h2>
+  <p class="soft" style="margin-top:8px;max-width:70ch">They belong to 4,877 planetary systems. Tap a bar to light up those planets in the chart.</p>
+  <div class="three"><div><h3>How big they are</h3><div id="bySize"></div></div><div><h3>How they were found</h3><div id="byHow"></div></div><div><h3>What found them</h3><div id="byWho"></div></div></div>
+</section>
+
+<style>
+.method{background:var(--deep)}
+.method .cols{columns:2;column-gap:56px;margin-top:18px}
+.method .cols>div{break-inside:avoid;padding-bottom:20px}
+.method p{max-width:64ch;color:#dad3ea}
+.method h3{margin-bottom:4px}
+.method a{color:var(--earth)}
+.method .sum{font-size:18px;color:var(--ink);padding:4px 0 8px}
+footer{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;border-top:1px solid var(--line);margin-top:12px;padding-top:16px;color:var(--soft);font-size:15.5px}
+footer b{color:var(--ink);font-weight:600}
+@media(max-width:860px){.method .cols{columns:1}}
+</style>
+<section class="band method">
+  <h2>How to read this</h2>
+  <div class="cols">
+    <div><h3>The index</h3><p class="sum">similarity = 1 − √ mean of ( (x − Earth) / (x + Earth) )²</p><p>x is each property you count, by default size and starlight. This is the short form of the Earth Similarity Index (Schulze-Makuch and others, 2011) used for exoplanets. 1 means the same as Earth.</p></div>
+    <div><h3>A high score is not a promise</h3><p>The index knows nothing about air, water or life. By the same rule Venus scores 0.78, and its surface is hot enough to melt lead. Several of the top planets circle red dwarfs whose flares may have stripped their air.</p></div>
+    <div><h3>Why there is no second Earth here</h3><p>Our methods find planets on short orbits best. An Earth in front of a star like the Sun would dim it by less than one part in ten thousand, once a year. A twin may well exist and still be missing from the list.</p></div>
+    <div><h3>The right light</h3><p>Blue planets lie in the habitable zone of their star: between the light Venus got when it may last have had water and the light early Mars got (Kopparapu and others, 2014). The limits shift with the colour of the star. Rocky size means up to 1.6 times as wide as Earth.</p></div>
+    <div><h3>Measured and estimated</h3><p>For 1,541 planets only the mass is known, and the archive estimates the size from it. They are marked “estimated”. For 383 planets size or starlight is unknown, so they have no score. 59 planets are disputed by some astronomers.</p></div>
+    <div><h3>What the planets look like</h3><p>Nobody has seen these surfaces. The sizes are to scale and the colours show starlight. The patterns are invented from the size class: bands for giants, patches for small planets.</p></div>
+  </div>
+  <footer><span>Data: <a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a>, composite planet table of 20 December 2026. The archive is operated by Caltech under contract with NASA.</span><b>Aleksandr Kotlov</b></footer>
+</section>
+<script src="planet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
